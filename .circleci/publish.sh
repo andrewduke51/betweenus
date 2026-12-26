@@ -31,13 +31,19 @@ digest=
 config=sha256:$(p image inspect --format "{{.Id}}" "$image" | sed "s/^sha256://")
 for tag in "1.$PIPELINE" "sha-$CIRCLE_SHA1" latest; do
   if [[ $tag == latest ]]; then
-    [[ $(curl -fsS --max-time 15 -H "Accept: application/vnd.github.sha" https://api.github.com/repos/andrewduke51/betweenus/commits/main) == "$CIRCLE_SHA1" ]]
+    [[ $(curl -fsS --max-time 15 -H "Accept: application/vnd.github.sha" https://api.github.com/repos/andrewduke51/betweenus/commits/main?ref=$CIRCLE_SHA1) == "$CIRCLE_SHA1" ]] || { echo "Main head check failed"; exit 1; }
   elif [[ $(python3 .circleci/registry.py "$tag") != absent ]]; then
     echo "Refusing to overwrite $tag"; exit 1
   fi
   p push --digestfile "$tmp/digest" "$image" "docker://$repo:$tag"
   digest=${digest:-$(cat "$tmp/digest")}
-  [[ $digest == "$(cat "$tmp/digest")" && $digest == "$(python3 .circleci/registry.py "$tag" "$config")" ]]
+  [[ $digest == "$(cat "$tmp/digest")" ]] || { echo "Push digest mismatch"; exit 1; }
+  for delay in 0 2 4 8 16; do
+    sleep "$delay"
+    observed=$(python3 .circleci/registry.py "$tag" "$config") || continue
+    [[ $observed == "$digest" ]] && break
+  done
+  [[ ${observed:-} == "$digest" ]] || { echo "Registry verification failed for $tag"; exit 1; }
   echo "$repo:$tag $digest"
 done
 mkdir -p release
