@@ -7,7 +7,53 @@ jobs:
       - checkout
       - run: go vet ./...
       - run: go test -race ./...
+  publish:
+    machine: true
+    resource_class: dukesofhazards/runner
+    environment:
+      PIPELINE: "<< pipeline.number >>"
+    steps:
+      - checkout
+      - run: bash .circleci/publish.sh
+      - persist_to_workspace:
+          root: release
+          paths: [image]
+  stage:
+    machine: true
+    resource_class: dukesofhazards/runner
+    steps:
+      - checkout
+      - attach_workspace:
+          at: release
+      - run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          export KUBECONFIG=$(mktemp)
+          trap 'rm -f "$KUBECONFIG"' EXIT
+          printf '%s' "${STAGE_KUBECONFIG_B64:?}" | base64 -d > "$KUBECONFIG"
+          image=$(cat release/image)
+          [[ $image =~ ^docker.io/andrewduke51/betweenus@sha256:[0-9a-f]{64}$ ]]
+          helm upgrade --install betweenus chart -n betweenus --atomic --wait \
+            --set-string image="$image" --set-string vaultURL="${STAGE_VAULT_URL:?}"
+parameters:
+  request_stage:
+    type: boolean
+    default: false
 workflows:
   test:
     jobs:
       - verify
+      - publish:
+          requires: [verify]
+          context: deployment-an
+          serial-group: << pipeline.project.slug >>/publish
+          filters: pipeline.git.branch == "main" and pipeline.project.slug == "gh/andrewduke51/betweenus"
+      - approve:
+          type: approval
+          requires: [publish]
+          filters: &staging pipeline.git.branch == "main" and pipeline.project.slug == "gh/andrewduke51/betweenus" and pipeline.parameters.request_stage == true
+      - stage:
+          requires: [approve]
+          context: betweenus-private-stage
+          filters: *staging

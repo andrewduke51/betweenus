@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+set +x
+[[ $CIRCLE_PROJECT_USERNAME/$CIRCLE_PROJECT_REPONAME == andrewduke51/betweenus ]]
+[[ $CIRCLE_BRANCH == main && -z ${CIRCLE_PULL_REQUEST:-} && $(uname -m) == x86_64 ]]
+[[ $(git rev-parse HEAD) == "$CIRCLE_SHA1" && $PIPELINE =~ ^[0-9]+$ ]]
+repo=docker.io/andrewduke51/betweenus
+image=localhost/betweenus:$CIRCLE_SHA1
+tmp=$(mktemp -d)
+export REGISTRY_AUTH_FILE="$tmp/auth.json"
+p(){ podman --cgroup-manager=cgroupfs "$@"; }
+cleanup(){
+  if [[ -s $tmp/id ]]; then p rm -f "$(cat "$tmp/id")" >/dev/null || true; fi
+  rm -f "$tmp/auth.json" "$tmp/id" "$tmp/ca.crt" "$tmp/digest"
+  rmdir "$tmp"
+}
+trap cleanup EXIT
+p build --format docker --label "org.opencontainers.image.revision=$CIRCLE_SHA1" -t "$image" .
+[[ $(p inspect --format '{{.Os}}/{{.Architecture}}' "$image") == linux/amd64 ]]
+openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=fixture.invalid -keyout /dev/null -out "$tmp/ca.crt" 2>/dev/null
+p run -d --cidfile "$tmp/id" --read-only --cap-drop ALL -p 127.0.0.1::8080 \
+  -v "$tmp/ca.crt:/trust/ca.crt:ro" -e ORIGIN=http://127.0.0.1:8080 -e VAULT_ADDR=https://fixture.invalid "$image"
+url=http://$(p port "$(cat "$tmp/id")" 8080/tcp)
+curl --retry 5 --retry-connrefused -fsS "$url/healthz"
+curl -fsS -H 'Host: 127.0.0.1:8080' "$url/" | grep -q BetweenUs
+curl -fsS -H 'Host: 127.0.0.1:8080' "$url/app.js" | grep -q AES-GCM
+echo "linux/amd64 container smoke passed"
+printf '%s' "$DOCKER_PASS" | p login --username "$DOCKER_USER" --password-stdin docker.io
+unset DOCKER_PASS DOCKER_USER
+digest=
+config=sha256:$(p image inspect --format "{{.Id}}" "$image" | sed "s/^sha256://")
+for tag in "1.$PIPELINE" "sha-$CIRCLE_SHA1" latest; do
+  if [[ $tag == latest ]]; then
+    [[ $(git ls-remote origin refs/heads/main | cut -f1) == "$CIRCLE_SHA1" ]]
+  elif [[ $(python3 .circleci/registry.py "$tag") != absent ]]; then
+    echo "Refusing to overwrite $tag"; exit 1
+  fi
+  p push --digestfile "$tmp/digest" "$image" "docker://$repo:$tag"
+  digest=${digest:-$(cat "$tmp/digest")}
+  [[ $digest == "$(cat "$tmp/digest")" && $digest == "$(python3 .circleci/registry.py "$tag" "$config")" ]]
+  echo "$repo:$tag $digest"
+done
+mkdir -p release
+printf '%s@%s\n' "$repo" "$digest" > release/image
