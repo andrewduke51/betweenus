@@ -1,0 +1,13 @@
+version: 2.1
+jobs:
+  verify:
+    docker:
+      - image: cimg/go:1.27.5
+    steps:
+      - checkout
+      - run: go vet ./...
+      - run: go test -race ./...
+workflows:
+  test:
+    jobs:
+      - verify

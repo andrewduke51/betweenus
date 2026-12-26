@@ -1,0 +1,8 @@
+.env*
+*.pem
+*.key
+*.crt
+betweenus
+.venv/
+__pycache__/
+NUL

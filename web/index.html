@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BetweenUs | One-time messages</title>
+<link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script>
+<main>
+<header><strong>BetweenUs</strong><small>PRIVATE PREVIEW</small></header>
+<section id="compose" hidden>
+<h1>Pssst! A little secret between us.</h1>
+<label for="message">Your message</label>
+<textarea id="message" rows="5" placeholder="Type something private..." autocomplete="off" spellcheck="false"></textarea>
+<div><label for="ttl">Expires in</label><select id="ttl"><option value="60">1 minute</option><option value="600" selected>10 minutes</option><option value="3600">1 hour</option></select></div>
+<button id="create">Create one-time link</button>
+</section>
+<section id="share" hidden><h1>Ready to share.</h1>
+<p>Anyone with the link can reveal it once. Send it through a trusted channel.</p>
+<input id="link" readonly aria-label="Share link"><button id="copy">Copy link</button></section>
+<section id="open" hidden><h1 id="title">For your eyes only.</h1><p id="hint">Reveal once. Save what you need before leaving.</p><button id="reveal">Reveal</button>
+<pre id="plain"></pre></section>
+<p id="status" role="status"></p>
+<footer>Encrypted in your browser &middot; No account needed</footer><a href="/">Start over</a>
+</main></html>
