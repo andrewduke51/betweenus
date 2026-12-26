@@ -31,7 +31,7 @@ digest=
 config=sha256:$(p image inspect --format "{{.Id}}" "$image" | sed "s/^sha256://")
 for tag in "1.$PIPELINE" "sha-$CIRCLE_SHA1" latest; do
   if [[ $tag == latest ]]; then
-    [[ $(git ls-remote origin refs/heads/main | cut -f1) == "$CIRCLE_SHA1" ]]
+    [[ $(curl -fsS --max-time 15 -H "Accept: application/vnd.github.sha" https://api.github.com/repos/andrewduke51/betweenus/commits/main) == "$CIRCLE_SHA1" ]]
   elif [[ $(python3 .circleci/registry.py "$tag") != absent ]]; then
     echo "Refusing to overwrite $tag"; exit 1
   fi
