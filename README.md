@@ -65,14 +65,19 @@ vault status
 bash setup-vault.sh
 ```
 
-After authorization for private staging, supply a tested registry image pinned by digest and the internal Vault HTTPS origin from its certificate. No registry push or deployment runs automatically.
+## Promote the reviewed image
+
+The operator runs these commands once in the intended cluster. The Secret contains only the public CA. Keep this dedicated namespace free of other credentials. A Deployment writer can run code as namespace service accounts and mount namespace data.
 
 ```bash
-kubectl create namespace betweenus
-kubectl -n betweenus create configmap vault-ca --from-file=ca.crt="$VAULT_CACERT"
-helm upgrade --install betweenus chart -n betweenus --wait \
-  --set-string image="${IMAGE:?}" --set-string vaultURL="${INTERNAL_VAULT_URL:?}"
+kubectl create -f staging/bootstrap.yaml
+kubectl -n vault get cm vault-ca -o jsonpath='{.data.ca\.crt}' | kubectl -n betweenus create secret generic vault-ca --from-file=ca.crt=/dev/stdin
+```
+
+Trigger main with request_stage=true. This skips publishing and runs tests before manual approval. Review the digest pinned in .circleci/config.yml (image 1.4). Use a project/main-only betweenus-private-stage context with SSH and API-supplied config disabled. Set STAGE_VAULT_URL to the verified internal HTTPS origin. Immediately before approval securely inject STAGE_KUBECONFIG_B64 using a 15-minute TokenRequest for betweenus-deployer and the cluster CA and endpoint only. Remove the variable after execution. Never copy an admin kubeconfig. Helm 4 uses HELM_DRIVER=configmap. The deployer cannot read Secrets through the API or change network policies or RBAC.
+
+```bash
 kubectl -n betweenus port-forward --address 127.0.0.1 deployment/betweenus 8080:8080
 ```
 
-Open http://127.0.0.1:8080 locally. Share a synthetic message with a second browser window. Check that previewing preserves the message, the first reveal succeeds and subsequent reveals show Poof! Repeat after expiry. A transport failure may leave the outcome unknown. Do not retry unwrap automatically. Review Vault error mapping, network isolation and log redaction before any wider rollout.
+Open http://127.0.0.1:8080 in a private window. Use synthetic messages only. Check explicit reveal, replay and one-minute expiry. Never share the test URL outside the local test.
