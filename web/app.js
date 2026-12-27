@@ -79,3 +79,7 @@ el('reveal').onclick = async function () {
   } catch { say('The message could not be authenticated. Ask for a new link.'); }
 };
 el("clear").onclick = () => { el("plain").textContent = ""; location.replace("/"); };
+
+el('ttl').addEventListener('change', () => {
+  el('duration').textContent = '· ' + el('ttl').selectedOptions[0].textContent;
+});

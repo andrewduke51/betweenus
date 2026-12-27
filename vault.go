@@ -39,7 +39,10 @@ type reply struct {
 		Token string `json:"client_token"`
 		Lease int    `json:"lease_duration"`
 	} `json:"auth"`
-	Wrap   ticket   `json:"wrap_info"`
+	Wrap struct {
+		ticket
+		TTL int `json:"ttl"`
+	} `json:"wrap_info"`
 	Data   envelope `json:"data"`
 	Errors []string `json:"errors"`
 }
@@ -101,10 +104,10 @@ func (v *vault) wrap(ctx context.Context, c create) (ticket, int) {
 		}
 		v.mu.Unlock()
 	}
-	if status != 200 || !validToken.MatchString(r.Wrap.Token) {
+	if status != 200 || r.Wrap.TTL != c.TTL || !validToken.MatchString(r.Wrap.Token) {
 		return ticket{}, 503
 	}
-	return r.Wrap, 200
+	return r.Wrap.ticket, 200
 }
 func (v *vault) unwrap(ctx context.Context, t ticket) (envelope, int) {
 	// Never retry a single-use operation or use the application token to unwrap.

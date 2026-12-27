@@ -54,7 +54,7 @@ func (f *fixture) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.next++
 		key := fmt.Sprintf("fixture-%016d", f.next)
 		f.items[key] = create{e, ttl}
-		json.NewEncoder(w).Encode(map[string]ticket{"wrap_info": {key}})
+		json.NewEncoder(w).Encode(map[string]any{"wrap_info": map[string]any{"token": key, "ttl": ttl}})
 	case "/v1/sys/wrapping/unwrap":
 		c, ok := f.items[token]
 		delete(f.items, token)
@@ -92,7 +92,7 @@ func TestFlow(t *testing.T) {
 		h.ServeHTTP(w, r)
 		return w
 	}
-	raw, _ := json.Marshal(create{envelope{bytes.Repeat([]byte{1}, 30), make([]byte, 12)}, 60})
+	raw, _ := json.Marshal(create{envelope{bytes.Repeat([]byte{1}, 30), make([]byte, 12)}, 3600})
 	issue := func() string {
 		w := call("POST", "/wrap", string(raw), origin)
 		if w.Code != 200 {
@@ -117,12 +117,12 @@ func TestFlow(t *testing.T) {
 	}
 	second := issue()
 	f.Lock()
-	f.now = time.Unix(61, 0)
+	f.now = time.Unix(3601, 0)
 	f.Unlock()
 	if call("POST", "/reveal", second, origin).Code != 410 {
 		t.Fatal("expiry")
 	}
-	for _, body := range []string{"{}", string(raw) + "{}", strings.Replace(string(raw), "60}", "3601}", 1), strings.Repeat("x", 7000), `{"key":"private-canary"}`} {
+	for _, body := range []string{"{}", string(raw) + "{}", strings.Replace(string(raw), "3600}", "3601}", 1), strings.Repeat("x", 7000), `{"key":"private-canary"}`} {
 		if call("POST", "/wrap", body, origin).Code != 400 {
 			t.Fatal("invalid payload")
 		}
@@ -162,5 +162,27 @@ func TestBrowser(t *testing.T) {
 	cmd.Stderr = os.Stderr
 	if cmd.Run() != nil {
 		t.Fatal("browser check failed")
+	}
+}
+
+func TestExpiryOptions(t *testing.T) {
+	_, h := setup(t)
+	call := func(method, path, body, site string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, origin+path, strings.NewReader(body))
+		r.Header.Set("Origin", site)
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	raw, _ := json.Marshal(create{envelope{bytes.Repeat([]byte{1}, 30), make([]byte, 12)}, 3600})
+	for _, v := range []string{"86400", "604800", "60", "600", "601", "599", "604799", "604801"} {
+		want := 400
+		if v == "600" || v == "86400" || v == "604800" {
+			want = 200
+		}
+		if got := call("POST", "/wrap", strings.Replace(string(raw), "3600}", v+"}", 1), origin).Code; got != want {
+			t.Fatalf("ttl %s got %d", v, got)
+		}
 	}
 }
