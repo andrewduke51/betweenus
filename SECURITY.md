@@ -17,3 +17,11 @@ The admission pair requires operator approval and server validation. It restrict
 Offline JWT verification cannot detect early revocation. Before signing-key rotation configure both trusted public keys in Vault, verify new projected tokens and remove the old key after overlap and expiry. The bootstrap converter accepts one key only. Recheck subject, issuer, audience and short lease after rotation.
 
 Before enabling audit devices test redaction with synthetic traffic. Restrict access and retention. Encrypt future backups separately. Restore only in isolation, account for historical wrapped data and possible replay, quarantine old links and test recovery before reconnecting. Never promise secure deletion or absolute one-time access across restores.
+
+## Dedicated proxy transport
+
+The opt-in Helm edgeTLS sidecar speaks mutual TLS on 8443. The web process accepts the loopback proxy only. The proxy key is root-only on the proxy VM. The pod mounts only its own transport key, certificate, dedicated public CA and staging/transport.conf from the betweenus-transport Secret on the edge container. No RBAC grant is needed. Deployment writers can indirectly access mounted data, so keep that role temporary and trusted.
+
+The first private link certificates expire 2028-12-26 02:45 UTC. Rotate both before expiry using a fresh dedicated CA, overlapping trust during rotation. The initial signing key was ephemeral. Never reuse the public-facing origin key for this link. Provision the Secret and substitute the proxy source IPv4 into staging/transport.yaml.in before enabling edgeTLS. Confirm the proxy can reach only the mTLS port and confirm the current ready worker after a rollout. The local traffic policy requires a local endpoint.
+
+For rollback, withdraw traffic on the dedicated virtual host first. With HELM_DRIVER=configmap use helm history betweenus -n betweenus and roll back to the last known good revision. Revision 2 is the private-only HTTPS configuration without the transport sidecar. Leave the host closed until mutual TLS and Vault tests pass again.
