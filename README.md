@@ -2,7 +2,7 @@
 
 *Pssst! A little secret between us.*
 
-Choose 1 hour, 24 hours (default), or 1 week. POST /wrap accepts only 3600, 86400 or 604800 seconds. The server checks Vault wrap_info.ttl before returning a link. Before upgrading, update only the betweenus-wrap policy using the policy block in setup-vault.sh and verify the system lease ceiling allows 168h. Keep the login token at five minutes. Monitor storage during the longer retention window.
+Links expire after 24 hours by default. Open **Change expiration** to choose 1 hour, 24 hours or 1 week. POST /wrap accepts only 3600, 86400 or 604800 seconds. The server checks Vault wrap_info.ttl before returning a link. Before upgrading, update only the betweenus-wrap policy using the policy block in setup-vault.sh and verify the system lease ceiling allows 168h. Keep the login token at five minutes. Monitor storage during the longer retention window.
 **One link. One reveal. No account or separate key exchange.** BetweenUs is designed to let you share a secret without giving the service the key to read it. The recipient can open the page and wait until they are ready to select **Reveal**.
 
 Private prototype. The Go API and browser flow have been tested against a TLS fixture. Private staging verified the original image with Vault. Independent security review is pending. Use synthetic messages only.
