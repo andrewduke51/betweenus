@@ -4,6 +4,9 @@ set +x
 [[ $CIRCLE_PROJECT_USERNAME/$CIRCLE_PROJECT_REPONAME == andrewduke51/betweenus ]]
 [[ $CIRCLE_BRANCH == main && -z ${CIRCLE_PULL_REQUEST:-} && $(uname -m) == x86_64 ]]
 [[ $(git rev-parse HEAD) == "$CIRCLE_SHA1" && $PIPELINE =~ ^[0-9]+$ ]]
+# Reject stale webhook reruns before starting the build or registry login.
+head_sha=$(curl -fsS --max-time 15 -H "Accept: application/vnd.github.sha" "https://api.github.com/repos/andrewduke51/betweenus/commits/main?ref=$CIRCLE_SHA1")
+[[ $head_sha == "$CIRCLE_SHA1" ]]
 repo=docker.io/andrewduke51/betweenus
 image=localhost/betweenus:$CIRCLE_SHA1
 tmp=$(mktemp -d)

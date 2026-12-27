@@ -58,9 +58,9 @@ workflows:
       - verify
       - publish:
           requires: [verify]
-          context: betweenus-publish
+          context: deployment-an
           serial-group: << pipeline.project.slug >>/publish
-          filters: pipeline.git.branch == "main" and pipeline.project.slug == "gh/andrewduke51/betweenus" and pipeline.parameters.request_stage == false
+          filters: pipeline.git.branch == "main" and pipeline.project.slug == "gh/andrewduke51/betweenus" and pipeline.parameters.request_stage == false and pipeline.trigger_source == "webhook"
       - approve:
           type: approval
           requires: [verify]

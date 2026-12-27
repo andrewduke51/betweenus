@@ -10,7 +10,7 @@ The edge example assumes a dedicated TLS virtual host with a local upstream. Nev
 
 ## Release and recovery
 
-Only trusted main may use betweenus-publish. Supply dedicated Docker Hub credentials privately. Verify the binary against the independently built and scanned checksum before publishing. Verify the Docker digest, source label and platform before updating both promotion pin and admission allowlist. Binary comparison is not a signed attestation. Require ci/circleci: verify before merging. Keep fork builds disabled.
+This workflow uses the existing shared deployment-an context only for verified main webhook publication jobs. The context itself is not project-restricted. Keep write access trusted and review CI configuration changes. Manual staging never requests publication credentials. Verify the binary against the independently built and scanned checksum before publishing. Verify the Docker digest, source label and platform before updating both promotion pin and admission allowlist. Binary comparison is not a signed attestation. Require ci/circleci: verify before merging. Keep fork builds disabled.
 
 The admission pair requires operator approval and server validation. It restricts Deployment writes only in betweenus. Keep Pod Security restricted, RBAC minimal and namespace free of unrelated credentials. Test changes in Warn mode before Deny. Review the allowlist before image, origin or rollback changes.
 
