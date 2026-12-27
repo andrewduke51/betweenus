@@ -60,7 +60,7 @@ workflows:
           requires: [verify]
           context: deployment-an
           serial-group: << pipeline.project.slug >>/publish
-          filters: pipeline.git.branch == "main" and pipeline.project.slug == "gh/andrewduke51/betweenus" and pipeline.parameters.request_stage == false and pipeline.trigger_source == "webhook"
+          filters: pipeline.git.branch == "main" and pipeline.project.slug == "gh/andrewduke51/betweenus" and pipeline.parameters.request_stage == false and pipeline.trigger.type == "github_oauth" and pipeline.event.name == "push"
       - approve:
           type: approval
           requires: [verify]
