@@ -6,8 +6,8 @@ import (
 	"encoding/json"
 	"io"
 	"log"
-	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"regexp"
@@ -49,29 +49,19 @@ func decode(r *http.Request, v any) bool {
 }
 func handler(origin string, b backend) http.Handler {
 	u, err := url.Parse(origin)
-	if err != nil || u.Host == "" || u.User != nil || origin != u.Scheme+"://"+u.Host || (u.Scheme != "https" && origin != "http://127.0.0.1:8080") {
+	if err != nil || u.Host == "" || u.User != nil || origin != u.Scheme+"://"+u.Host || (origin != "https://betweenus.uneat.space" && origin != "http://127.0.0.1:8080") {
 		panic("invalid origin")
 	}
-	var mu sync.Mutex
-	counts := map[string]int{}
-	reset := time.Now().Add(time.Minute)
-	allowed := func(addr string) bool {
-		mu.Lock()
-		defer mu.Unlock()
-		if time.Now().After(reset) {
-			clear(counts)
-			reset = time.Now().Add(time.Minute)
+	var trusted netip.Prefix
+	if cidr := os.Getenv("TRUSTED_PROXY"); cidr != "" {
+		trusted, err = netip.ParsePrefix(cidr)
+		if err != nil || trusted.Bits() != trusted.Addr().BitLen() {
+			panic("expected one proxy address")
 		}
-		ip, _, e := net.SplitHostPort(addr)
-		if e != nil {
-			return false
-		}
-		if counts[ip] == 0 && len(counts) >= 4096 {
-			return false
-		}
-		counts[ip]++
-		return counts[ip] <= 30
 	}
+	createLimit, revealLimit := budget(10, 30), budget(30, 90)
+	slots := make(chan struct{}, 8)
+	paused := os.Getenv("PAUSE_CREATION") == "true"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Cache-Control", "no-store")
@@ -86,6 +76,25 @@ func handler(origin string, b backend) http.Handler {
 		if r.Host != u.Host || r.URL.RawQuery != "" {
 			w.WriteHeader(400)
 			return
+		}
+		peer, e := netip.ParseAddrPort(r.RemoteAddr)
+		if e != nil {
+			w.WriteHeader(400)
+			return
+		}
+		client := peer.Addr().Unmap()
+		if u.Scheme == "https" {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+			if trusted.Contains(client) {
+				client, e = netip.ParseAddr(r.Header.Get("X-Real-IP"))
+				if e != nil || client.Zone() != "" || len(r.Header.Values("X-Real-IP")) != 1 || r.Header.Get("X-Forwarded-Proto") != "https" {
+					w.WriteHeader(400)
+					return
+				}
+			} else if r.TLS == nil {
+				w.WriteHeader(403)
+				return
+			}
 		}
 		switch r.URL.Path {
 		case "/", "/app.js", "/style.css":
@@ -114,8 +123,29 @@ func handler(origin string, b backend) http.Handler {
 			w.WriteHeader(403)
 			return
 		}
-		if !allowed(r.RemoteAddr) {
+		if client.Is4In6() {
+			client = client.Unmap()
+		}
+		if client.Is6() {
+			client = netip.PrefixFrom(client, 64).Masked().Addr()
+		}
+		allowed := revealLimit
+		if r.URL.Path == "/wrap" {
+			allowed = createLimit
+			if paused {
+				w.WriteHeader(503)
+				return
+			}
+		}
+		if !allowed(client) {
 			w.WriteHeader(429)
+			return
+		}
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		default:
+			w.WriteHeader(503)
 			return
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 6144)
@@ -150,5 +180,28 @@ func main() {
 	s := http.Server{Addr: ":8080", Handler: handler(os.Getenv("ORIGIN"), v), ReadTimeout: 5 * time.Second, WriteTimeout: 12 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192, ErrorLog: log.New(io.Discard, "", 0)}
 	if s.ListenAndServe() != nil {
 		os.Exit(1)
+	}
+}
+
+// Fixed one-minute budgets per replica. Admission is bounded by the global limit.
+func budget(perClient, total int) func(netip.Addr) bool {
+	var mu sync.Mutex
+	counts := map[netip.Addr]int{}
+	reset := time.Now().Add(time.Minute)
+	used := 0
+	return func(ip netip.Addr) bool {
+		mu.Lock()
+		defer mu.Unlock()
+		if time.Now().After(reset) {
+			clear(counts)
+			used = 0
+			reset = time.Now().Add(time.Minute)
+		}
+		if used >= total || counts[ip] >= perClient {
+			return false
+		}
+		used++
+		counts[ip]++
+		return true
 	}
 }

@@ -3,11 +3,12 @@ const el = id => document.getElementById(id);
 const say = text => { el('status').textContent = text; };
 const encode = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
 const decode = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
-const fragment = location.hash.slice(1);
+let fragment = location.hash.slice(1);
 if (fragment) history.replaceState(null, '', '/');
 el(fragment ? 'open' : 'compose').hidden = false;
 window.addEventListener('hashchange', () => location.reload());
 window.addEventListener('pagehide', () => {
+  fragment = "";
   for (const id of ['message','link']) el(id).value = '';
   el('plain').textContent = '';
 });
@@ -60,6 +61,7 @@ el('reveal').onclick = async function () {
   try {
     const r = await post('/reveal',{token});
     if (r.status === 410) {
+      fragment = "";
       el('title').textContent = 'Poof!';
       el('hint').textContent = 'This link was used, expired or is invalid.';
       this.hidden = true;
@@ -67,10 +69,13 @@ el('reveal').onclick = async function () {
     }
     if (!r.ok) { this.disabled = false; return unavailable(r); }
     payload = await r.json();
+    fragment = "";
   } catch { this.disabled = false; return unavailable(); }
   this.hidden = true;
   try {
     const raw = await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(payload.nonce)},key,decode(payload.ciphertext));
     el('plain').textContent = new TextDecoder().decode(raw);
+    el("clear").hidden = false;
   } catch { say('The message could not be authenticated. Ask for a new link.'); }
 };
+el("clear").onclick = () => { el("plain").textContent = ""; location.replace("/"); };

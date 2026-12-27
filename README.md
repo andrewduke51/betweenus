@@ -4,7 +4,7 @@
 
 **One link. One reveal. No account or separate key exchange.** BetweenUs is designed to let you share a secret without giving the service the key to read it. The recipient can open the page and wait until they are ready to select **Reveal**.
 
-Private prototype. The Go API and browser flow have been tested against a TLS fixture. Live Vault integration and independent security review are pending. Use synthetic messages only.
+Private prototype. The Go API and browser flow have been tested against a TLS fixture. Private staging verified the original image with Vault. Independent security review is pending. Use synthetic messages only.
 
 ## How sharing will work
 
@@ -41,7 +41,7 @@ BROWSER_TEST=1 go test -count=1 -v ./...
 podman build --format docker -t localhost/betweenus:preview .
 ```
 
-The browser test runs the embedded UI and API on loopback with a test-only Vault substitute. It opens the generated link twice. No real messages or credentials are needed. The CircleCI configuration specifies Go checks in a hosted executor with no deployment context. The API accepts 1 to 4096 plaintext bytes plus a 16-byte authentication tag and TTLs from 60 through 3600 seconds. Rate limits are per direct peer per process (30 POSTs per minute). Tunnels can share a peer address. The readiness probe checks HTTP availability only.
+The browser test runs the embedded UI and API on loopback with a test-only Vault substitute. It opens the generated link twice. No real messages or credentials are needed. The CircleCI configuration specifies Go checks in a hosted executor with no deployment context. The API accepts 1 to 4096 plaintext bytes plus a 16-byte authentication tag and TTLs from 60 through 3600 seconds. See SECURITY.md for candidate limits. Tunnels can share a peer address. The readiness probe checks HTTP availability only.
 
 ## Private staging
 

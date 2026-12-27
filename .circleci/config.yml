@@ -2,11 +2,19 @@ version: 2.1
 jobs:
   verify:
     docker:
-      - image: cimg/go:1.27.5
+      - image: cimg/go:1.27.5@sha256:567eb7c44040a809b7e9bea832d147ae89c15d864ea8ef17584a6258a2084890
     steps:
       - checkout
       - run: go vet ./...
       - run: go test -race ./...
+      - run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          CGO_ENABLED=0 go build -buildvcs=false -trimpath -o /tmp/betweenus .
+          "$(go env GOPATH)/bin/govulncheck" -mode=binary /tmp/betweenus
+          sha256sum /tmp/betweenus | cut -d" " -f1 > /tmp/verified.sha256
+      - persist_to_workspace:
+          root: /tmp
+          paths: [verified.sha256]
   publish:
     machine: true
     resource_class: dukesofhazards/runner
@@ -14,6 +22,8 @@ jobs:
       PIPELINE: "<< pipeline.number >>"
     steps:
       - checkout
+      - attach_workspace:
+          at: proof
       - run: |
           if [[ $(git log -1 --format=%s) == "[promotion-only] "* ]]; then
             echo "Promotion configuration only"
@@ -48,7 +58,7 @@ workflows:
       - verify
       - publish:
           requires: [verify]
-          context: deployment-an
+          context: betweenus-publish
           serial-group: << pipeline.project.slug >>/publish
           filters: pipeline.git.branch == "main" and pipeline.project.slug == "gh/andrewduke51/betweenus" and pipeline.parameters.request_stage == false
       - approve:

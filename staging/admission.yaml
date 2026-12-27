@@ -1,0 +1,65 @@
+# Operator review required. Never installed by Helm or CI.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata: {name: betweenus-private}
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels: {kubernetes.io/metadata.name: betweenus}
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["deployments"]
+  variables:
+    - name: p
+      expression: object.spec.template.spec
+    - name: c
+      expression: variables.p.containers[0]
+  validations:
+    - expression: >-
+        object.metadata.name == 'betweenus' && object.spec.replicas == 1 &&
+        variables.p.serviceAccountName == 'betweenus' && variables.p.automountServiceAccountToken == false &&
+        size(variables.p.containers) == 1 && !has(variables.p.initContainers) &&
+        variables.c.image == 'docker.io/andrewduke51/betweenus@sha256:ab587e4bdf815b2fe3a598c33693138ea30dfe1023528ff498681c44d9cab500' &&
+        !has(variables.c.command) && !has(variables.c.args) && !has(variables.c.envFrom) &&
+        !has(variables.c.lifecycle) && !has(variables.p.hostAliases)
+      message: Require the approved BetweenUs workload and pinned image
+    - expression: >-
+        variables.p.securityContext.runAsNonRoot &&
+        variables.p.securityContext.seccompProfile.type == 'RuntimeDefault' &&
+        variables.c.securityContext.readOnlyRootFilesystem &&
+        !variables.c.securityContext.allowPrivilegeEscalation &&
+        'ALL' in variables.c.securityContext.capabilities.drop &&
+        !has(variables.c.securityContext.capabilities.add)
+      message: Require restricted runtime settings
+    - expression: >-
+        size(variables.p.volumes) == 2 &&
+        variables.p.volumes.exists(v, v.name == 'trust' && has(v.secret) && v.secret.secretName == 'vault-ca') &&
+        variables.p.volumes.exists(v, v.name == 'identity' && has(v.projected) &&
+          size(v.projected.sources) == 1 && has(v.projected.sources[0].serviceAccountToken) &&
+          v.projected.sources[0].serviceAccountToken.audience == 'betweenus' &&
+          v.projected.sources[0].serviceAccountToken.expirationSeconds == 600 &&
+          v.projected.sources[0].serviceAccountToken.path == 'token') &&
+        size(variables.c.volumeMounts) == 2 &&
+        variables.c.volumeMounts.all(m, m.readOnly && !has(m.subPath) && !has(m.subPathExpr) &&
+          ((m.name == 'trust' && m.mountPath == '/trust') || (m.name == 'identity' && m.mountPath == '/identity')))
+      message: Require dedicated Vault trust and short-lived identity
+    - expression: >-
+        variables.c.env.all(e, !has(e.valueFrom) &&
+          ((e.name == 'VAULT_ADDR' && e.value == 'https://vault.vault.svc:8200') ||
+           (e.name == 'ORIGIN' && e.value == 'http://127.0.0.1:8080') ||
+           (e.name == 'TRUSTED_PROXY' && (!has(e.value) || e.value == '')) ||
+           (e.name == 'PAUSE_CREATION' && e.value in ['true','false'])))
+      message: Only reviewed private settings are allowed
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata: {name: betweenus-private}
+spec:
+  policyName: betweenus-private
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels: {kubernetes.io/metadata.name: betweenus}

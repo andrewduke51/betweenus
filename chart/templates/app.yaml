@@ -24,7 +24,12 @@ spec:
             readOnlyRootFilesystem: true
             capabilities: {drop: ["ALL"]}
           env:
-            - {name: ORIGIN, value: "http://127.0.0.1:8080"}
+            - name: ORIGIN
+              value: {{ .Values.origin | quote }}
+            - name: TRUSTED_PROXY
+              value: {{ .Values.trustedProxy | quote }}
+            - name: PAUSE_CREATION
+              value: {{ .Values.pauseCreation | quote }}
             - name: VAULT_ADDR
               value: {{ required "Supply Vault HTTPS origin" .Values.vaultURL | quote }}
           ports: [{name: http, containerPort: 8080}]

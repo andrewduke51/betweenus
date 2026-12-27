@@ -11,7 +11,7 @@ export REGISTRY_AUTH_FILE="$tmp/auth.json"
 p(){ podman --cgroup-manager=cgroupfs "$@"; }
 cleanup(){
   if [[ -s $tmp/id ]]; then p rm -f "$(cat "$tmp/id")" >/dev/null || true; fi
-  rm -f "$tmp/auth.json" "$tmp/id" "$tmp/ca.crt" "$tmp/digest"
+  rm -f "$tmp/binary" "$tmp/auth.json" "$tmp/id" "$tmp/ca.crt" "$tmp/digest"
   rmdir "$tmp"
 }
 trap cleanup EXIT
@@ -20,6 +20,8 @@ p build --format docker --label "org.opencontainers.image.revision=$CIRCLE_SHA1"
 openssl req -x509 -newkey rsa:2048 -nodes -subj /CN=fixture.invalid -keyout /dev/null -out "$tmp/ca.crt" 2>/dev/null
 p run -d --cidfile "$tmp/id" --read-only --cap-drop ALL -p 127.0.0.1::8080 \
   -v "$tmp/ca.crt:/trust/ca.crt:ro" -e ORIGIN=http://127.0.0.1:8080 -e VAULT_ADDR=https://fixture.invalid "$image"
+p cp "$(cat "$tmp/id"):/betweenus" "$tmp/binary"
+[[ $(sha256sum "$tmp/binary" | cut -d" " -f1) == "$(cat proof/verified.sha256)" ]] || { echo "Binary differs from scanned build"; exit 1; }
 url=http://$(p port "$(cat "$tmp/id")" 8080/tcp)
 curl --retry 5 --retry-connrefused -fsS "$url/healthz"
 curl -fsS -H 'Host: 127.0.0.1:8080' "$url/" | grep -q BetweenUs
