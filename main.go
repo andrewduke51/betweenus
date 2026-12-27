@@ -155,7 +155,7 @@ func handler(origin string, b backend) http.Handler {
 		var code int
 		if r.URL.Path == "/wrap" {
 			var c create
-			if !decode(r, &c) || !c.valid() || (c.TTL != 3600 && c.TTL != 86400 && c.TTL != 604800) {
+			if !decode(r, &c) || !c.valid() || (c.TTL != 600 && c.TTL != 3600 && c.TTL != 86400 && c.TTL != 604800) {
 				w.WriteHeader(400)
 				return
 			}

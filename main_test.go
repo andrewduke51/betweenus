@@ -176,9 +176,9 @@ func TestExpiryOptions(t *testing.T) {
 		return w
 	}
 	raw, _ := json.Marshal(create{envelope{bytes.Repeat([]byte{1}, 30), make([]byte, 12)}, 3600})
-	for _, v := range []string{"86400", "604800", "60", "600", "604799", "604801"} {
+	for _, v := range []string{"86400", "604800", "60", "600", "601", "599", "604799", "604801"} {
 		want := 400
-		if v == "86400" || v == "604800" {
+		if v == "600" || v == "86400" || v == "604800" {
 			want = 200
 		}
 		if got := call("POST", "/wrap", strings.Replace(string(raw), "3600}", v+"}", 1), origin).Code; got != want {

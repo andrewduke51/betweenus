@@ -11,7 +11,7 @@ with sync_playwright() as p:
     page.on("request", lambda r: requests.append(r))
     page.goto(sys.argv[1])
     assert page.input_value("#ttl") == "86400"
-    assert page.locator("#ttl option").evaluate_all("os => os.map(o => o.value)") == ["3600","86400","604800"]
+    assert page.locator("#ttl option").evaluate_all("os => os.map(o => o.value)") == ["600","3600","86400","604800"]
     for width in [360, 1280]:
         page.set_viewport_size({"width": width, "height": 800})
         assert not page.is_visible("#ttl")
@@ -21,7 +21,7 @@ with sync_playwright() as p:
         page.keyboard.press("Enter")
         page.keyboard.press("Tab")
         assert page.locator("#ttl:focus").count() == 1
-        for key, label in [("Home", "1 hour"), ("End", "1 week"), ("ArrowUp", "24 hours")]:
+        for key, label in [("Home", "10 minutes"), ("ArrowDown", "1 hour"), ("End", "1 week"), ("ArrowUp", "24 hours")]:
             page.keyboard.press(key)
             assert label in page.inner_text("#duration")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

@@ -13,7 +13,7 @@ vault write auth/betweenus/config jwt_validation_pubkeys=@"$PUBLIC_PEM" bound_is
 vault policy write betweenus-wrap - <<'POLICY'
 path "sys/wrapping/wrap" {
   capabilities = ["update"]
-  min_wrapping_ttl = "60s"
+  min_wrapping_ttl = "600s"
   max_wrapping_ttl = "168h"
 }
 POLICY
