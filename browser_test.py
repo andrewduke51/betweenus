@@ -10,6 +10,8 @@ with sync_playwright() as p:
     requests = []
     page.on("request", lambda r: requests.append(r))
     page.goto(sys.argv[1])
+    assert page.input_value("#ttl") == "86400"
+    assert page.locator("#ttl option").evaluate_all("os => os.map(o => o.value)") == ["3600","86400","604800"]
     message = "private-canary <script> & hello"
     page.fill("#message", message)
     page.click("#create")

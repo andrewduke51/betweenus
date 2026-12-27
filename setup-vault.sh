@@ -14,7 +14,7 @@ vault policy write betweenus-wrap - <<'POLICY'
 path "sys/wrapping/wrap" {
   capabilities = ["update"]
   min_wrapping_ttl = "60s"
-  max_wrapping_ttl = "1h"
+  max_wrapping_ttl = "168h"
 }
 POLICY
 vault write auth/betweenus/role/betweenus role_type=jwt user_claim=sub \
