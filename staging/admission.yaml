@@ -22,7 +22,7 @@ spec:
         object.metadata.name == 'betweenus' && object.spec.replicas == 1 &&
         variables.p.serviceAccountName == 'betweenus' && variables.p.automountServiceAccountToken == false &&
         size(variables.p.containers) == 1 && !has(variables.p.initContainers) &&
-        variables.c.image == 'docker.io/andrewduke51/betweenus@sha256:ab587e4bdf815b2fe3a598c33693138ea30dfe1023528ff498681c44d9cab500' &&
+        variables.c.image == 'docker.io/andrewduke51/betweenus@sha256:5de37fcbe94f20dcc5aefffeff5a61354a7beef824ef97e11b1e2862a6adaaad' &&
         !has(variables.c.command) && !has(variables.c.args) && !has(variables.c.envFrom) &&
         !has(variables.c.lifecycle) && !has(variables.p.hostAliases)
       message: Require the approved BetweenUs workload and pinned image
@@ -49,8 +49,8 @@ spec:
     - expression: >-
         variables.c.env.all(e, !has(e.valueFrom) &&
           ((e.name == 'VAULT_ADDR' && e.value == 'https://vault.vault.svc:8200') ||
-           (e.name == 'ORIGIN' && e.value == 'http://127.0.0.1:8080') ||
-           (e.name == 'TRUSTED_PROXY' && (!has(e.value) || e.value == '')) ||
+           (e.name == 'ORIGIN' && e.value == 'https://betweenus.uneat.space') ||
+           (e.name == 'TRUSTED_PROXY' && e.value == '127.0.0.1/32') ||
            (e.name == 'PAUSE_CREATION' && e.value in ['true','false'])))
       message: Only reviewed private settings are allowed
 ---

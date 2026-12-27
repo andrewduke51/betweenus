@@ -74,10 +74,10 @@ kubectl create -f staging/bootstrap.yaml
 kubectl -n vault get cm vault-ca -o jsonpath='{.data.ca\.crt}' | kubectl -n betweenus create secret generic vault-ca --from-file=ca.crt=/dev/stdin
 ```
 
-Trigger main with request_stage=true. This skips publishing and runs tests before manual approval. Review the digest pinned in .circleci/config.yml (image 1.4). Use a project/main-only betweenus-private-stage context with SSH and API-supplied config disabled. Set STAGE_VAULT_URL to the verified internal HTTPS origin. Immediately before approval securely inject STAGE_KUBECONFIG_B64 using a 15-minute TokenRequest for betweenus-deployer and the cluster CA and endpoint only. Remove the variable after execution. Never copy an admin kubeconfig. Helm 4 uses HELM_DRIVER=configmap. The deployer cannot read Secrets through the API or change network policies or RBAC.
+Trigger main with request_stage=true. This skips publishing and runs tests before manual approval. Review the digest pinned in .circleci/config.yml (image 1.10). Use a project/main-only betweenus-private-stage context with SSH and API-supplied config disabled. Set STAGE_VAULT_URL to the verified internal HTTPS origin. Immediately before approval securely inject STAGE_KUBECONFIG_B64 using a 15-minute TokenRequest for betweenus-deployer and the cluster CA and endpoint only. Remove the variable after execution. Never copy an admin kubeconfig. Helm 4 uses HELM_DRIVER=configmap. The deployer cannot read Secrets through the API or change network policies or RBAC.
 
 ```bash
-kubectl -n betweenus port-forward --address 127.0.0.1 deployment/betweenus 8080:8080
+kubectl -n betweenus port-forward --address 127.0.0.1 deployment/betweenus 18088:8080
 ```
 
-Open http://127.0.0.1:8080 in a private window. Use synthetic messages only. Check explicit reveal, replay and one-minute expiry. Never share the test URL outside the local test.
+Use an isolated browser with a local-only host override to the loopback TLS proxy for betweenus.uneat.space. Forward to 127.0.0.1 port 18088 using staging/edge.conf and a trusted test certificate. Direct HTTP is rejected. Never send a test link to the public endpoint. Use synthetic messages only. Check explicit reveal, replay and one-minute expiry. Never share the test URL outside the local test.
