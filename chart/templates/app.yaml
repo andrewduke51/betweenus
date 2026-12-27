@@ -41,7 +41,33 @@ spec:
           volumeMounts:
             - {name: identity, mountPath: /identity, readOnly: true}
             - {name: trust, mountPath: /trust, readOnly: true}
+{{- if .Values.edgeTLS }}
+        - name: edge
+          image: docker.io/library/nginx@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+          command: ["nginx", "-c", "/edge/nginx.conf", "-g", "daemon off;"]
+          securityContext:
+            runAsUser: 101
+            runAsGroup: 101
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          ports: [{name: mtls, containerPort: 8443}]
+          readinessProbe:
+            tcpSocket: {port: mtls}
+          resources:
+            requests: {cpu: 10m, memory: 12Mi}
+            limits: {cpu: 200m, memory: 48Mi}
+          volumeMounts:
+            - {name: transport, mountPath: /edge, readOnly: true}
+            - {name: scratch, mountPath: /tmp}
+{{- end }}
       volumes:
+{{- if .Values.edgeTLS }}
+        - name: transport
+          secret: {secretName: betweenus-transport}
+        - name: scratch
+          emptyDir: {medium: Memory, sizeLimit: 8Mi}
+{{- end }}
         - name: trust
           secret: {secretName: vault-ca}
         - name: identity
