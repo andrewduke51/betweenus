@@ -1,6 +1,7 @@
 *
 !main.go
 !vault.go
+!metrics.go
 !go.mod
 !web
 !web/**
