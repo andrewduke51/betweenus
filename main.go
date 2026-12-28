@@ -177,7 +177,15 @@ func handler(origin string, b backend) http.Handler {
 }
 func main() {
 	v := newVault()
-	s := http.Server{Addr: ":8080", Handler: handler(os.Getenv("ORIGIN"), v), ReadTimeout: 5 * time.Second, WriteTimeout: 12 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192, ErrorLog: log.New(io.Discard, "", 0)}
+	usage := newUsageMetrics()
+	// Only the private dashboard Service/NetworkPolicy uses this port.
+	metricsServer := http.Server{Addr: ":9090", Handler: usage, ReadTimeout: 2 * time.Second, WriteTimeout: 2 * time.Second, IdleTimeout: 5 * time.Second, MaxHeaderBytes: 4096, ErrorLog: log.New(io.Discard, "", 0)}
+	go func() {
+		if metricsServer.ListenAndServe() != nil {
+			os.Exit(1)
+		}
+	}()
+	s := http.Server{Addr: ":8080", Handler: handler(os.Getenv("ORIGIN"), observedBackend{v, usage}), ReadTimeout: 5 * time.Second, WriteTimeout: 12 * time.Second, IdleTimeout: 30 * time.Second, MaxHeaderBytes: 8192, ErrorLog: log.New(io.Discard, "", 0)}
 	if s.ListenAndServe() != nil {
 		os.Exit(1)
 	}

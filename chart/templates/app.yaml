@@ -32,7 +32,7 @@ spec:
               value: {{ .Values.pauseCreation | quote }}
             - name: VAULT_ADDR
               value: {{ required "Supply Vault HTTPS origin" .Values.vaultURL | quote }}
-          ports: [{name: http, containerPort: 8080}]
+          ports: [{name: http, containerPort: 8080}, {name: metrics, containerPort: 9090}]
           readinessProbe:
             httpGet: {path: /healthz, port: http}
           resources:
