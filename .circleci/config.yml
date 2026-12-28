@@ -38,15 +38,19 @@ jobs:
       - run: |
           set -euo pipefail
           set +x
+          [[ $CIRCLE_PROJECT_USERNAME/$CIRCLE_PROJECT_REPONAME == andrewduke51/betweenus ]]
+          [[ $CIRCLE_BRANCH == main && -z ${CIRCLE_PULL_REQUEST:-} ]]
+          [[ $(git rev-parse HEAD) == "$CIRCLE_SHA1" ]]
+          [[ $(curl -fsS --max-time 15 -H "Accept: application/vnd.github.sha" https://api.github.com/repos/andrewduke51/betweenus/commits/main?ref=$CIRCLE_SHA1) == "$CIRCLE_SHA1" ]]
           umask 077
           export KUBECONFIG=$(mktemp)
           trap 'rm -f "$KUBECONFIG"' EXIT
           printf '%s' "${STAGE_KUBECONFIG_B64:?}" | base64 -d > "$KUBECONFIG"
           unset STAGE_KUBECONFIG_B64
           export HELM_DRIVER=configmap
-          image=docker.io/andrewduke51/betweenus@sha256:5de37fcbe94f20dcc5aefffeff5a61354a7beef824ef97e11b1e2862a6adaaad
+          image=docker.io/andrewduke51/betweenus@sha256:20e7981185440f2c6dae73aa7787fe9ba0bd0eee714dcdc9e581bea495d82339
           [[ $image =~ ^docker.io/andrewduke51/betweenus@sha256:[0-9a-f]{64}$ ]]
-          helm upgrade --install betweenus chart -n betweenus --rollback-on-failure --wait=legacy --timeout 3m \
+          helm upgrade --install betweenus chart -n betweenus --rollback-on-failure --wait=legacy --history-max 5 --timeout 3m \
             --set edgeTLS=true --set-string origin=https://betweenus.uneat.space --set-string trustedProxy=127.0.0.1/32 --set-string image="$image" --set-string vaultURL="${STAGE_VAULT_URL:?}"
 parameters:
   request_stage:
@@ -68,4 +72,16 @@ workflows:
       - stage:
           requires: [approve]
           context: betweenus-private-stage
+          serial-group: << pipeline.project.slug >>/deploy
           filters: *staging
+  betweenus-daily:
+    triggers:
+      - schedule:
+          cron: "0 1 * * *"
+          filters:
+            branches:
+              only: main
+    jobs:
+      - stage:
+          context: betweenus-private-stage
+          serial-group: << pipeline.project.slug >>/deploy
