@@ -48,8 +48,8 @@ jobs:
           printf '%s' "${STAGE_KUBECONFIG_B64:?}" | base64 -d > "$KUBECONFIG"
           unset STAGE_KUBECONFIG_B64
           export HELM_DRIVER=configmap
-          image=docker.io/andrewduke51/betweenus@sha256:20e7981185440f2c6dae73aa7787fe9ba0bd0eee714dcdc9e581bea495d82339
-          [[ $image =~ ^docker.io/andrewduke51/betweenus@sha256:[0-9a-f]{64}$ ]]
+          image=docker.io/andrewduke51/betweenus:1.27
+          [[ $image =~ ^docker\.io/andrewduke51/betweenus:1\.[1-9][0-9]*$ ]]
           helm upgrade --install betweenus chart -n betweenus --rollback-on-failure --wait=legacy --history-max 5 --timeout 3m \
             --set edgeTLS=true --set-string origin=https://betweenus.uneat.space --set-string trustedProxy=127.0.0.1/32 --set-string image="$image" --set-string vaultURL="${STAGE_VAULT_URL:?}"
 parameters:
